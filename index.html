@@ -1,0 +1,2738 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Empires de Poche 3D — v3.0</title>
+  <style>
+    :root {
+      --bg-dark: #0b1220;
+      --panel-bg: rgba(13, 22, 38, 0.93);
+      --panel-border: rgba(212, 175, 55, 0.48);
+      --gold: #f5c542;
+      --gold-soft: #fde68a;
+      --text: #f3f6fc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: none;
+    }
+
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Vignette d'alerte rouge clignotante */
+    #attack-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+      opacity: 0;
+      box-shadow: inset 0 0 70px 20px rgba(239, 68, 68, 0.85);
+    }
+    #attack-vignette.flash {
+      animation: redAlertPulse 0.65s ease-in-out 2;
+    }
+    @keyframes redAlertPulse {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 1; }
+    }
+
+    /* Bannière d'erreur */
+    #error-banner {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 200;
+      background: rgba(153, 27, 27, 0.96);
+      border: 1px solid #fca5a5;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      max-width: 92vw;
+      display: none;
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      z-index: 130;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid var(--gold);
+      color: #fef3c7;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      max-width: 90vw;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Boutons génériques */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--panel-border);
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.95); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-gold {
+      background: linear-gradient(180deg, #f5c542 0%, #b47b09 100%);
+      color: #111827;
+      border-color: #fde68a;
+    }
+    .btn-green {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      color: #fff;
+      border-color: #86efac;
+    }
+    .btn-cyan {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      color: #fff;
+      border-color: #7dd3fc;
+    }
+    .btn-red {
+      background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+      color: #fff;
+      border-color: #fca5a5;
+    }
+
+    /* Menu Principal */
+    #main-menu {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at top, #1e293b 0%, #0b1220 65%, #050811 100%);
+      overflow-y: auto;
+    }
+    .menu-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .menu-logo {
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .menu-logo h1 {
+      margin: 0;
+      font-size: 24px;
+      color: var(--gold);
+      letter-spacing: 0.3px;
+    }
+    .version-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(245, 197, 66, 0.14);
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .menu-sub {
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+    .mode-card {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mode-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    /* HUD en jeu */
+    #game-hud {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+    }
+
+    /* Barre supérieure */
+    .top-bar {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      pointer-events: auto;
+    }
+    .res-strip {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 3px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 13px;
+      padding: 6px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 0;
+    }
+    .res-item {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      white-space: nowrap;
+    }
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .age-btn {
+      padding: 6px 8px;
+      font-size: 10px;
+      border-radius: 11px;
+      color: #fef08a;
+      border-color: var(--gold);
+    }
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+
+    /* Bandeau Mode Histoire (compact et repliable) */
+    #story-banner {
+      position: absolute;
+      top: 46px;
+      left: 56px;
+      right: 56px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
+      padding: 7px 10px;
+      pointer-events: auto;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      z-index: 25;
+    }
+    .story-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      cursor: pointer;
+    }
+    #story-body {
+      font-size: 11px;
+      color: #e2e8f0;
+      line-height: 1.3;
+    }
+    #story-banner.collapsed #story-body {
+      display: none;
+    }
+
+    /* Bouton alerte d'attaque cliquable */
+    #alert-btn {
+      position: absolute;
+      top: 106px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: none;
+      pointer-events: auto;
+      background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+      border: 1.5px solid #fecaca;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      animation: alertBounce 0.8s ease-in-out infinite;
+    }
+    @keyframes alertBounce {
+      0%, 100% { transform: translateX(-50%) scale(1); }
+      50% { transform: translateX(-50%) scale(1.06); }
+    }
+
+    /* Colonne gauche : multi-sélection, armée, groupes 1-4 */
+    .left-rail {
+      position: absolute;
+      top: 50px;
+      left: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .rail-btn {
+      position: relative;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      background: var(--panel-bg);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .rail-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.32);
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+    }
+    .grp-btn.saving {
+      border-color: var(--gold);
+      color: #fef08a;
+      animation: goldFlash 0.65s ease-in-out infinite;
+    }
+    @keyframes goldFlash {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 197, 66, 0.2); background: rgba(245, 197, 66, 0.16); }
+      50% { box-shadow: 0 0 14px 3px rgba(245, 197, 66, 0.8); background: rgba(245, 197, 66, 0.45); }
+    }
+    .grp-badge {
+      position: absolute;
+      bottom: -4px;
+      right: -4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #111827;
+      font-size: 10px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #111827;
+    }
+
+    /* Colonne droite : Zoom + / - */
+    .right-rail {
+      position: absolute;
+      top: 50px;
+      right: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    /* Minicarte interactive */
+    #minimap-box {
+      position: absolute;
+      top: 50px;
+      right: 54px;
+      width: 138px;
+      height: 138px;
+      background: rgba(8, 15, 28, 0.95);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      overflow: hidden;
+      display: none;
+      pointer-events: auto;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+      z-index: 28;
+    }
+    #minimap-box.open { display: block; }
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Bannière de placement */
+    #placement-banner {
+      position: absolute;
+      top: 102px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 8px 12px;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 32;
+      white-space: nowrap;
+    }
+
+    /* Barre de sélection */
+    #sel-bar {
+      position: absolute;
+      bottom: 74px;
+      left: 6px;
+      right: 6px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 9px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .sel-info { min-width: 0; flex: 1; }
+    .sel-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sel-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .sel-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+    /* Barre de navigation basse */
+    .bottom-bar {
+      position: absolute;
+      bottom: 6px;
+      left: 6px;
+      right: 6px;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      border-radius: 16px;
+      padding: 5px;
+      pointer-events: auto;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 2px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.92);
+      color: #e2e8f0;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .nav-btn span.ico { font-size: 16px; line-height: 1; }
+    .nav-btn:active { transform: scale(0.95); }
+
+    /* Feuille modale */
+    #sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 6, 23, 0.62);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    #sheet-backdrop.open { display: flex; }
+    .sheet-panel {
+      width: 100%;
+      max-width: 480px;
+      max-height: 76vh;
+      background: #0f172a;
+      border-top: 2px solid var(--gold);
+      border-radius: 22px 22px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -12px 35px rgba(0, 0, 0, 0.65);
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .sheet-head h2 { margin: 0; font-size: 16px; color: var(--gold); }
+    .sheet-body {
+      padding: 12px 14px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .item-name { font-size: 14px; font-weight: 800; color: #f8fafc; }
+    .item-meta { font-size: 11px; color: #cbd5e1; line-height: 1.35; }
+    .cost-row { font-size: 11px; color: #fde68a; font-weight: 700; }
+
+    /* Modale Fin de Partie */
+    #end-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #end-modal.open { display: flex; }
+    .end-card {
+      width: 100%;
+      max-width: 360px;
+      background: #0f172a;
+      border: 2px solid var(--gold);
+      border-radius: 20px;
+      padding: 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .end-card h2 { margin: 0; color: var(--gold); font-size: 22px; }
+    .end-card p { margin: 0 0 6px; color: #cbd5e1; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div id="error-banner"></div>
+  <div id="attack-vignette"></div>
+  <div id="toast"></div>
+  <div id="webgl-container"></div>
+
+  <!-- Écran d'accueil -->
+  <div id="main-menu">
+    <div class="menu-card">
+      <div class="menu-logo">
+        <h1>🏛️ Empires de Poche 3D</h1>
+        <div class="version-badge">v3.0 • PWA, Mode Libre & Histoire</div>
+        <p class="menu-sub">RTS 5 Âges : Pierre → Bronze → Fer → Médiéval → Impérial</p>
+      </div>
+
+      <button id="btn-continue-save" class="btn btn-green" style="display:none;width:100%;min-height:44px;" onclick="window.EP.loadSavedGame()">
+        ▶️ Continuer la partie
+      </button>
+
+      <div class="mode-card">
+        <button class="btn btn-gold" style="width:100%;min-height:44px;font-size:14px;" onclick="window.EP.startGame('histoire')">
+          📜 Mode Histoire (5 Chapitres)
+        </button>
+        <div class="mode-desc">
+          Campagne scénarisée avec objectifs progressifs et récompenses jusqu'à la conquête de la Citadelle ennemie.
+        </div>
+      </div>
+
+      <div class="mode-card">
+        <button class="btn btn-cyan" style="width:100%;min-height:44px;font-size:14px;" onclick="window.EP.startGame('libre')">
+          ⚔️ Mode Libre (Escarmouche)
+        </button>
+        <div class="mode-desc">
+          Partie libre contre l'IA rouge. Développez votre empire à votre rythme et continuez librement après la victoire.
+        </div>
+      </div>
+
+      <p class="menu-sub">
+        Départ strict : 1 Citadelle + 2 Cueilleurs + 1 Constructeur
+      </p>
+    </div>
+  </div>
+
+  <!-- HUD en jeu -->
+  <div id="game-hud">
+    <div class="top-bar">
+      <div class="res-strip">
+        <div class="res-item">🌾<span id="res-food">0</span></div>
+        <div class="res-item">🪵<span id="res-wood">0</span></div>
+        <div class="res-item">🪨<span id="res-stone">0</span></div>
+        <div class="res-item">🪙<span id="res-gold">0</span></div>
+        <div class="res-item">👥<span id="res-pop">0/0</span></div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-age" class="btn age-btn" onclick="window.EP.openSheet('age')">PIERRE</button>
+        <button class="btn icon-btn" onclick="window.EP.toggleMinimap()" title="Minicarte">🗺️</button>
+        <button class="btn icon-btn" onclick="window.EP.centerOnBase()" title="Base">🏛️</button>
+        <button class="btn icon-btn" onclick="window.EP.openSheet('save')" title="Sauvegarde">💾</button>
+      </div>
+    </div>
+
+    <!-- Bandeau Mode Histoire -->
+    <div id="story-banner">
+      <div class="story-head" onclick="window.EP.toggleStoryBanner()">
+        <span id="story-title">📜 Chapitre 1/5 : Fondations</span>
+        <span id="story-chevron">▾</span>
+      </div>
+      <div id="story-body">Construire 1 Maison et 1 Ferme.</div>
+    </div>
+
+    <!-- Alerte d'attaque cliquable -->
+    <button id="alert-btn" onclick="window.EP.focusLastAlert()">🚨 Base attaquée ! Voir</button>
+
+    <!-- Rail gauche -->
+    <div class="left-rail">
+      <button id="btn-multi" class="rail-btn" onclick="window.EP.toggleMultiSelect()" title="Multi-sélection">☑️</button>
+      <button class="rail-btn" onclick="window.EP.selectAllArmy()" title="Tous les militaires">⚔️</button>
+      <button id="btn-grp-add" class="rail-btn" onclick="window.EP.toggleGroupSaveMode()" title="Enregistrer un groupe">+</button>
+      <button class="rail-btn grp-btn" data-slot="1">1<span id="grp-cnt-1" class="grp-badge">0</span></button>
+      <button class="rail-btn grp-btn" data-slot="2">2<span id="grp-cnt-2" class="grp-badge">0</span></button>
+      <button class="rail-btn grp-btn" data-slot="3">3<span id="grp-cnt-3" class="grp-badge">0</span></button>
+      <button class="rail-btn grp-btn" data-slot="4">4<span id="grp-cnt-4" class="grp-badge">0</span></button>
+    </div>
+
+    <!-- Rail droit : Zoom -->
+    <div class="right-rail">
+      <button class="rail-btn" onclick="window.EP.zoomCam(-10)" title="Zoomer">+</button>
+      <button class="rail-btn" onclick="window.EP.zoomCam(10)" title="Dézoomer">−</button>
+    </div>
+
+    <!-- Minicarte interactive -->
+    <div id="minimap-box">
+      <canvas id="minimap-canvas" width="138" height="138"></canvas>
+    </div>
+
+    <!-- Bannière de placement -->
+    <div id="placement-banner">
+      <span id="placement-text">Touchez le terrain pour poser</span>
+      <button class="btn btn-red" style="padding:4px 9px;font-size:11px;" onclick="window.EP.cancelPlacement()">Annuler</button>
+    </div>
+
+    <!-- Barre de sélection -->
+    <div id="sel-bar">
+      <div class="sel-info">
+        <div id="sel-title" class="sel-title">Sélection</div>
+        <div id="sel-sub" class="sel-sub">Détails</div>
+      </div>
+      <div class="sel-actions">
+        <button id="btn-del-sel" class="btn btn-red icon-btn" onclick="window.EP.deleteSelected()" title="Supprimer">🗑️</button>
+        <button class="btn icon-btn" onclick="window.EP.clearSelection()" title="Fermer">✕</button>
+      </div>
+    </div>
+
+    <!-- Barre inférieure -->
+    <div class="bottom-bar">
+      <button class="nav-btn" onclick="window.EP.openSheet('build')"><span class="ico">🏗️</span>Bâtir</button>
+      <button class="nav-btn" onclick="window.EP.openSheet('recruit')"><span class="ico">⚔️</span>Recruter</button>
+      <button class="nav-btn" onclick="window.EP.openSheet('tech')"><span class="ico">🧪</span>Techno</button>
+      <button class="nav-btn" onclick="window.EP.openSheet('age')"><span class="ico">⭐</span>Âge</button>
+      <button class="nav-btn" onclick="window.EP.openSheet('diplo')"><span class="ico">🤝</span>Diplo</button>
+      <button class="nav-btn" onclick="window.EP.centerOnBase()"><span class="ico">🏛️</span>Base</button>
+    </div>
+  </div>
+
+  <!-- Feuille Modale -->
+  <div id="sheet-backdrop" onclick="if(event.target===this) window.EP.closeSheet()">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <h2 id="sheet-title">Menu</h2>
+        <button class="btn icon-btn" onclick="window.EP.closeSheet()">✕</button>
+      </div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- Modale Fin de Partie -->
+  <div id="end-modal">
+    <div class="end-card">
+      <h2 id="end-title">🏆 Victoire !</h2>
+      <p id="end-msg">Vous avez détruit la Citadelle ennemie.</p>
+      <button id="btn-continue-free" class="btn btn-cyan" style="display:none;width:100%;min-height:42px;" onclick="window.EP.continueFreely()">
+        🌍 Continuer librement
+      </button>
+      <button class="btn btn-gold" style="width:100%;min-height:42px;" onclick="window.EP.returnToMenu()">
+        🏠 Retour au Menu
+      </button>
+    </div>
+  </div>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // 1. SAFESTORAGE (Anti-écran noir en sandbox)
+    // =========================================================================
+    const memStore = {};
+    const SafeStorage = {
+      getItem(k) {
+        try { return window.localStorage.getItem(k); }
+        catch (_) { return Object.prototype.hasOwnProperty.call(memStore, k) ? memStore[k] : null; }
+      },
+      setItem(k, v) {
+        try { window.localStorage.setItem(k, v); }
+        catch (_) { memStore[k] = String(v); }
+      },
+      removeItem(k) {
+        try { window.localStorage.removeItem(k); }
+        catch (_) { delete memStore[k]; }
+      }
+    };
+
+    const SAVE_KEY = 'empires_poche_3d_v30_save';
+
+    // =========================================================================
+    // 2. TABLES DE DONNÉES : 5 ÂGES, 4 TECHNOS, BÂTIMENTS, UNITÉS, HISTOIRE
+    // =========================================================================
+    const WORLD_SIZE = 200;
+    const HALF_W = WORLD_SIZE / 2;
+    const FOG_RES = 48;
+
+    const AGES = [
+      { id: 0, name: 'PIERRE',   cost: null },
+      { id: 1, name: 'BRONZE',   cost: { food: 220, wood: 140, stone: 100, gold: 80 } },
+      { id: 2, name: 'FER',      cost: { food: 400, wood: 260, stone: 220, gold: 180 } },
+      { id: 3, name: 'MÉDIÉVAL', cost: { food: 650, wood: 450, stone: 380, gold: 360 } },
+      { id: 4, name: 'IMPÉRIAL', cost: { food: 950, wood: 700, stone: 600, gold: 650 } }
+    ];
+
+    const TECHS = {
+      eco:   { id: 'eco',   name: '🌾 Économie',     desc: 'Récolte +25% (vitesse et capacité)', cost: { food: 120, wood: 100, gold: 70 } },
+      mil:   { id: 'mil',   name: '⚔️ Militaire',    desc: 'Attaque +25% pour tous vos combattants', cost: { food: 120, stone: 90, gold: 120 } },
+      def:   { id: 'def',   name: '🛡️ Défense',      desc: 'PV des bâtiments et tours +30%', cost: { wood: 120, stone: 140, gold: 100 } },
+      arch:  { id: 'arch',  name: '🔨 Architecture', desc: 'Vitesse construction & réparation +35%', cost: { food: 90, wood: 140, stone: 100 } }
+    };
+
+    const BUILDINGS = {
+      citadel:  { id: 'citadel',  name: 'Citadelle',          ico: '🏛️', age: 0, hp: 1400, radius: 5.2, pop: 6, cost: { wood: 260, stone: 260, gold: 120 }, emblem: 'crown' },
+      house:    { id: 'house',    name: 'Maison',             ico: '🏠', age: 0, hp: 280,  radius: 2.7, pop: 6, cost: { wood: 55, stone: 20 },              emblem: 'chimney' },
+      farm:     { id: 'farm',     name: 'Ferme',              ico: '🌾', age: 0, hp: 240,  radius: 3.2, pop: 0, cost: { wood: 70 },                         emblem: 'wheat', incomeFood: 4 },
+      workshop: { id: 'workshop', name: 'Atelier Bâtisseurs', ico: '🔨', age: 0, hp: 360,  radius: 3.3, pop: 0, cost: { wood: 90, stone: 50 },              emblem: 'hammer' },
+      barracks: { id: 'barracks', name: 'Caserne',            ico: '⚔️', age: 0, hp: 460,  radius: 3.5, pop: 0, cost: { wood: 110, stone: 70 },             emblem: 'swords' },
+      archery:  { id: 'archery',  name: 'Camp Archers',       ico: '🎯', age: 0, hp: 400,  radius: 3.4, pop: 0, cost: { wood: 120, stone: 50, gold: 30 },   emblem: 'target' },
+      tower:    { id: 'tower',    name: 'Tour de Garde',      ico: '🛡️', age: 1, hp: 560,  radius: 2.6, pop: 0, cost: { wood: 70, stone: 120, gold: 40 },   emblem: 'shield', atk: 18, range: 17 },
+      stable:   { id: 'stable',   name: 'Écurie / Siège',     ico: '🐴', age: 2, hp: 520,  radius: 3.8, pop: 0, cost: { wood: 160, stone: 120, gold: 90 },  emblem: 'wheel' }
+    };
+
+    const UNITS = {
+      gatherer: { id: 'gatherer', name: 'Cueilleur',      ico: '🧺', role: 'gatherer', age: 0, hp: 85,  atk: 0,  range: 0,   speed: 8.2, vision: 16, cost: { food: 45 },                       from: 'citadel' },
+      builder:  { id: 'builder',  name: 'Constructeur',   ico: '🔨', role: 'builder',  age: 0, hp: 95,  atk: 0,  range: 0,   speed: 8.0, vision: 16, cost: { food: 50, wood: 20 },             from: 'workshop' },
+      soldier:  { id: 'soldier',  name: 'Fantassin',      ico: '🗡️', role: 'military', age: 0, hp: 130, atk: 14, range: 2.6, speed: 7.4, vision: 18, cost: { food: 60, wood: 25 },             from: 'barracks' },
+      archer:   { id: 'archer',   name: 'Archer',         ico: '🏹', role: 'military', age: 0, hp: 95,  atk: 16, range: 11,  speed: 7.8, vision: 20, cost: { food: 50, wood: 45, gold: 15 },   from: 'archery' },
+      cavalry:  { id: 'cavalry',  name: 'Cavalier',       ico: '🐎', role: 'military', age: 2, hp: 210, atk: 24, range: 2.8, speed: 10.5,vision: 21, cost: { food: 95, wood: 40, gold: 55 },   from: 'stable' },
+      catapult: { id: 'catapult', name: 'Catapulte',      ico: '💣', role: 'military', age: 3, hp: 240, atk: 42, range: 16,  speed: 5.2, vision: 22, cost: { wood: 120, stone: 90, gold: 80 }, from: 'stable' },
+      elite:    { id: 'elite',    name: 'Garde Impérial', ico: '👑', role: 'military', age: 4, hp: 380, atk: 54, range: 3.2, speed: 8.4, vision: 24, cost: { food: 130, stone: 80, gold: 160 },from: 'barracks' }
+    };
+
+    const STORY_CHAPTERS = [
+      {
+        id: 1, title: 'Chapitre 1/5 : Fondations',
+        desc: 'Construire 1 Maison et 1 Ferme.',
+        reward: { food: 120, wood: 100 },
+        check: () => countCompleted(0, 'house') >= 1 && countCompleted(0, 'farm') >= 1
+      },
+      {
+        id: 2, title: 'Chapitre 2/5 : Garnison',
+        desc: 'Construire 1 Caserne ou Camp Archers et recruter 3 combattants.',
+        reward: { wood: 150, gold: 100 },
+        check: () => (countCompleted(0, 'barracks') >= 1 || countCompleted(0, 'archery') >= 1) && countMilitary(0) >= 3
+      },
+      {
+        id: 3, title: 'Chapitre 3/5 : Essor',
+        desc: 'Passer à l’Âge du Bronze et débloquer 1 technologie.',
+        reward: { stone: 150, gold: 150 },
+        check: () => factions[0] && factions[0].age >= 1 && factions[0].techs.size >= 1
+      },
+      {
+        id: 4, title: 'Chapitre 4/5 : Défense',
+        desc: 'Construire 1 Tour de Garde et éliminer 2 ennemis.',
+        reward: { food: 200, gold: 200 },
+        check: () => countCompleted(0, 'tower') >= 1 && enemiesKilled >= 2
+      },
+      {
+        id: 5, title: 'Chapitre 5/5 : Conquête',
+        desc: 'Détruire la Citadelle ennemie.',
+        reward: { gold: 500 },
+        check: () => !entities.some(e => e.factionId === 1 && e.kind === 'building' && e.bType === 'citadel')
+      }
+    ];
+
+    // =========================================================================
+    // 3. ÉTAT GLOBAL
+    // =========================================================================
+    let gameActive = false;
+    let gameMode = 'libre'; // 'libre' | 'histoire'
+    let storyStep = 0;      // 0..4 (5 = terminé)
+    let enemiesKilled = 0;
+    let victoryShown = false;
+    let peaceTimer = 0;
+
+    let animId = null;
+    let lastTime = 0;
+    let nextId = 1;
+
+    let factions = [];
+    let entities = [];
+    let resources = [];
+    let projectiles = [];
+    let attackAlerts = [];
+    let lastAlertPos = null;
+    let fogGrid = new Uint8Array(FOG_RES * FOG_RES);
+
+    let selectedIds = new Set();
+    let controlGroups = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set() };
+    let multiSelectMode = false;
+    let groupSaveMode = false;
+    let placementType = null;
+
+    let uiTimer = 0, fogTimer = 0, econTimer = 0, autoSaveTimer = 0;
+    let lastAlertFlash = 0, toastTimer = null;
+
+    // Three.js
+    let scene = null, camera = null, renderer = null, raycaster = null;
+    let groundMesh = null, fogCanvas = null, fogCtx = null, fogTex = null, fogMesh = null;
+    let camTarget = { x: 0, z: 0 };
+    let camDist = 56;
+
+    // =========================================================================
+    // 4. UTILITAIRES
+    // =========================================================================
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function dist2D(ax, az, bx, bz) { return Math.hypot(bx - ax, bz - az); }
+
+    function showBannerError(msg) {
+      const el = document.getElementById('error-banner');
+      if (el) { el.textContent = msg; el.style.display = 'block'; }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    }
+
+    function formatCost(cost) {
+      if (!cost) return 'Gratuit';
+      const p = [];
+      if (cost.food) p.push('🌾' + cost.food);
+      if (cost.wood) p.push('🪵' + cost.wood);
+      if (cost.stone) p.push('🪨' + cost.stone);
+      if (cost.gold) p.push('🪙' + cost.gold);
+      return p.join('  ');
+    }
+
+    function canAfford(f, cost) {
+      if (!cost) return true;
+      return f.res.food >= (cost.food || 0) &&
+             f.res.wood >= (cost.wood || 0) &&
+             f.res.stone >= (cost.stone || 0) &&
+             f.res.gold >= (cost.gold || 0);
+    }
+
+    function payCost(f, cost) {
+      if (!cost) return;
+      f.res.food -= (cost.food || 0);
+      f.res.wood -= (cost.wood || 0);
+      f.res.stone -= (cost.stone || 0);
+      f.res.gold -= (cost.gold || 0);
+    }
+
+    function countCompleted(factionId, bType) {
+      return entities.filter(e => e.kind === 'building' && e.factionId === factionId && e.bType === bType && !e.underConstruction).length;
+    }
+
+    function countMilitary(factionId) {
+      return entities.filter(e => e.kind === 'unit' && e.factionId === factionId && e.role === 'military').length;
+    }
+
+    function getPopInfo(factionId) {
+      let used = 0, cap = 4;
+      for (const e of entities) {
+        if (e.factionId !== factionId) continue;
+        if (e.kind === 'unit') used++;
+        else if (e.kind === 'building' && !e.underConstruction) cap += (BUILDINGS[e.bType].pop || 0);
+      }
+      return { used, cap };
+    }
+
+    function isHostile(fA, fB) {
+      if (fA === fB) return false;
+      const fa = factions[fA];
+      return !fa || (fa.relations[fB] || 'war') === 'war';
+    }
+
+    function triggerAttackAlert(x, z) {
+      const now = performance.now();
+      lastAlertPos = { x, z };
+      attackAlerts.push({ x, z, ttl: 6.5 });
+      if (attackAlerts.length > 10) attackAlerts.shift();
+
+      const btn = document.getElementById('alert-btn');
+      if (btn) btn.style.display = 'inline-flex';
+
+      if (now - lastAlertFlash > 1500) {
+        lastAlertFlash = now;
+        const vig = document.getElementById('attack-vignette');
+        if (vig) {
+          vig.classList.remove('flash');
+          void vig.offsetWidth;
+          vig.classList.add('flash');
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. THREE.JS & EMBLÈMES 3D DE TOIT
+    // =========================================================================
+    function initThree() {
+      if (typeof window.THREE === 'undefined') {
+        showBannerError('Erreur : Three.js n’a pas pu être chargé. Vérifiez votre connexion Internet.');
+        return false;
+      }
+      const container = document.getElementById('webgl-container');
+      container.style.display = 'block';
+      container.innerHTML = '';
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1220);
+
+      camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 1, 320);
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      container.appendChild(renderer.domElement);
+
+      raycaster = new THREE.Raycaster();
+
+      scene.add(new THREE.HemisphereLight(0xeef6ff, 0x1e293b, 0.88));
+      const dir = new THREE.DirectionalLight(0xfff5db, 0.92);
+      dir.position.set(55, 95, 45);
+      scene.add(dir);
+
+      groundMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+        new THREE.MeshLambertMaterial({ color: 0x3f7d47 })
+      );
+      groundMesh.rotation.x = -Math.PI / 2;
+      scene.add(groundMesh);
+
+      const grid = new THREE.GridHelper(WORLD_SIZE, 20, 0x2f5e35, 0x34693b);
+      grid.position.y = 0.03;
+      scene.add(grid);
+
+      // Brouillard de guerre
+      fogCanvas = document.createElement('canvas');
+      fogCanvas.width = FOG_RES;
+      fogCanvas.height = FOG_RES;
+      fogCtx = fogCanvas.getContext('2d');
+      fogTex = new THREE.CanvasTexture(fogCanvas);
+      fogTex.minFilter = THREE.LinearFilter;
+      fogTex.magFilter = THREE.LinearFilter;
+      fogMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+        new THREE.MeshBasicMaterial({ map: fogTex, transparent: true, depthWrite: false })
+      );
+      fogMesh.rotation.x = -Math.PI / 2;
+      fogMesh.position.y = 9.5;
+      scene.add(fogMesh);
+
+      updateCamera();
+      setupPointerControls(renderer.domElement);
+      return true;
+    }
+
+    function updateCamera() {
+      if (!camera) return;
+      camTarget.x = clamp(camTarget.x, -HALF_W + 12, HALF_W - 12);
+      camTarget.z = clamp(camTarget.z, -HALF_W + 12, HALF_W - 12);
+      camera.position.set(camTarget.x, camDist * 0.86, camTarget.z + camDist * 0.62);
+      camera.lookAt(camTarget.x, 0, camTarget.z);
+    }
+
+    function createRoofEmblem(type) {
+      const g = new THREE.Group();
+      const goldMat = new THREE.MeshLambertMaterial({ color: 0xf5c542 });
+      const metalMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+      const darkMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+      const redMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const woodMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
+
+      if (type === 'crown') {
+        g.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.9, 0.5, 8), goldMat));
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.65, 4), goldMat);
+          sp.position.set(Math.cos(a) * 0.85, 0.45, Math.sin(a) * 0.85);
+          g.add(sp);
+        }
+      } else if (type === 'chimney') {
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.3, 0.6), darkMat);
+        ch.position.set(0.55, 0.3, 0);
+        g.add(ch);
+      } else if (type === 'wheat') {
+        const sh = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.4, 6), goldMat);
+        sh.position.y = 0.4;
+        g.add(sh);
+      } else if (type === 'hammer') {
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.5, 0.24), woodMat);
+        h.rotation.z = 0.5;
+        const hd = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.42, 0.42), metalMat);
+        hd.position.set(-0.32, 0.55, 0);
+        hd.rotation.z = 0.5;
+        g.add(h, hd);
+      } else if (type === 'swords') {
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.7, 0.14), metalMat);
+        s1.rotation.z = 0.72;
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.7, 0.14), metalMat);
+        s2.rotation.z = -0.72;
+        g.add(s1, s2);
+      } else if (type === 'target') {
+        const o = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.18, 16), redMat);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.22, 16), whiteMat);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.26, 16), redMat);
+        o.rotation.x = m.rotation.x = b.rotation.x = Math.PI / 2;
+        g.add(o, m, b);
+      } else if (type === 'shield') {
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.55, 0.25, 6), metalMat);
+        sh.rotation.x = Math.PI / 2;
+        const boss = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), goldMat);
+        boss.position.z = 0.15;
+        g.add(sh, boss);
+      } else if (type === 'wheel') {
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.18, 6, 12), woodMat));
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), darkMat);
+        ball.position.set(0.5, 0.2, 0.2);
+        g.add(ball);
+      }
+      return g;
+    }
+
+    function createHpBarMesh(width) {
+      const grp = new THREE.Group();
+      const bg = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, 0.42),
+        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+      );
+      const fill = new THREE.Mesh(
+        new THREE.PlaneGeometry(width - 0.12, 0.28),
+        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
+      );
+      fill.position.z = 0.02;
+      fill.name = 'hpFill';
+      grp.add(bg, fill);
+      grp.rotation.x = -0.8;
+      return grp;
+    }
+
+    function updateHpBar(ent) {
+      if (!ent.hpBar) return;
+      const ratio = clamp(ent.hp / Math.max(1, ent.maxHp), 0, 1);
+      const fill = ent.hpBar.getObjectByName('hpFill');
+      if (fill) {
+        fill.scale.x = Math.max(0.001, ratio);
+        fill.material.color.setHex(ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xf59e0b : 0xef4444);
+      }
+      ent.hpBar.visible = ratio < 0.99 || ent.underConstruction || selectedIds.has(ent.id);
+    }
+
+    // =========================================================================
+    // 6. CRÉATION DES ENTITÉS & RESSOURCES
+    // =========================================================================
+    function spawnResourceNode(rType, x, z, amount) {
+      const grp = new THREE.Group();
+      if (rType === 'wood') {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 6), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+        trunk.position.y = 1.1;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3.2, 7), new THREE.MeshLambertMaterial({ color: 0x166534 }));
+        crown.position.y = 3.2;
+        grp.add(trunk, crown);
+      } else if (rType === 'stone') {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), new THREE.MeshLambertMaterial({ color: 0x94a3b8 }));
+        rock.position.y = 1.0;
+        grp.add(rock);
+      } else if (rType === 'gold') {
+        const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
+        ore.position.y = 1.0;
+        grp.add(ore);
+      } else {
+        const bush = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 8), new THREE.MeshLambertMaterial({ color: 0x22c55e }));
+        bush.position.y = 0.9;
+        const berry = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
+        berry.position.set(0.5, 1.5, 0.3);
+        grp.add(bush, berry);
+      }
+      grp.position.set(x, 0, z);
+      scene.add(grp);
+      const node = { id: nextId++, rType, x, z, amount: amount || 550, mesh: grp };
+      resources.push(node);
+      return node;
+    }
+
+    function createBuilding(bType, factionId, x, z, completed) {
+      const def = BUILDINGS[bType];
+      const f = factions[factionId];
+      const maxHp = Math.round(def.hp * (f.techs.has('def') ? 1.3 : 1));
+      const root = new THREE.Group();
+      const content = new THREE.Group();
+      content.name = 'content';
+
+      const w = def.radius * 1.45;
+      const h = bType === 'citadel' ? 5.2 : bType === 'tower' ? 6.2 : bType === 'farm' ? 0.6 : 3.2;
+      const baseMat = new THREE.MeshLambertMaterial({ color: bType === 'farm' ? 0x92400e : 0xcbd5e1 });
+      const roofMat = new THREE.MeshLambertMaterial({ color: f.color });
+
+      const body = bType === 'tower'
+        ? new THREE.Mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.52, h, 8), baseMat)
+        : new THREE.Mesh(new THREE.BoxGeometry(w, h, w), baseMat);
+      body.position.y = h / 2;
+      content.add(body);
+
+      if (bType === 'farm') {
+        const field = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.25, w * 0.88), new THREE.MeshLambertMaterial({ color: 0xeab308 }));
+        field.position.y = h + 0.1;
+        content.add(field);
+      } else {
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.9, 4), roofMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.position.y = h + 0.95;
+        content.add(roof);
+      }
+
+      const emblem = createRoofEmblem(def.emblem);
+      emblem.position.y = bType === 'farm' ? 1.2 : h + 2.35;
+      content.add(emblem);
+
+      if (!completed) content.scale.y = 0.2;
+      root.add(content);
+
+      const scaf = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 1.08, 2.2, w * 1.08),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true })
+      );
+      scaf.position.y = 1.1;
+      scaf.name = 'scaffold';
+      scaf.visible = !completed;
+      root.add(scaf);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(def.radius * 0.95, def.radius * 1.18, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      ring.visible = false;
+      root.add(ring);
+
+      const hpBar = createHpBarMesh(def.radius * 1.5);
+      hpBar.position.y = h + 3.6;
+      root.add(hpBar);
+
+      root.position.set(x, 0, z);
+      scene.add(root);
+
+      const b = {
+        id: nextId++, kind: 'building', bType, factionId, x, z,
+        radius: def.radius, maxHp,
+        hp: completed ? maxHp : Math.max(20, Math.round(maxHp * 0.2)),
+        underConstruction: !completed,
+        buildProgress: completed ? 1 : 0.15,
+        atkCd: 0,
+        mesh: root, ring, hpBar
+      };
+      updateHpBar(b);
+      entities.push(b);
+      return b;
+    }
+
+    function createUnit(uType, factionId, x, z) {
+      const def = UNITS[uType];
+      const f = factions[factionId];
+      const root = new THREE.Group();
+
+      const bodyGeo = uType === 'catapult'
+        ? new THREE.BoxGeometry(1.7, 1.1, 2.1)
+        : uType === 'cavalry'
+          ? new THREE.BoxGeometry(1.1, 1.3, 1.9)
+          : new THREE.CylinderGeometry(0.48, 0.6, 1.45, 8);
+      const body = new THREE.Mesh(bodyGeo, new THREE.MeshLambertMaterial({ color: f.color }));
+      body.position.y = 0.85;
+      root.add(body);
+
+      if (uType !== 'catapult') {
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 8), new THREE.MeshLambertMaterial({ color: 0xfde68a }));
+        head.position.y = 1.85;
+        root.add(head);
+      }
+
+      // Panier sur le dos pour Cueilleur
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 0.65), new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+      pack.position.set(0, 1.15, -0.55);
+      pack.visible = false;
+      pack.name = 'carryPack';
+      root.add(pack);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.95, 1.28, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.08;
+      ring.visible = false;
+      root.add(ring);
+
+      const hpBar = createHpBarMesh(2.0);
+      hpBar.position.y = 2.75;
+      root.add(hpBar);
+
+      root.position.set(x, 0, z);
+      scene.add(root);
+
+      const u = {
+        id: nextId++, kind: 'unit', uType, role: def.role, factionId, x, z,
+        radius: uType === 'catapult' ? 1.25 : 0.85,
+        maxHp: def.hp, hp: def.hp,
+        state: 'idle', tx: x, tz: z,
+        targetId: null, returnNodeId: null,
+        carryType: null, carryAmt: 0,
+        atkCd: 0, manualHold: false,
+        // Anti-blocage
+        stuckTimer: 0, avoidTimer: 0, avoidSide: 1, lastX: x, lastZ: z,
+        mesh: root, ring, hpBar
+      };
+      updateHpBar(u);
+      entities.push(u);
+      return u;
+    }
+
+    function updateCarryVisual(u) {
+      const pack = u.mesh.getObjectByName('carryPack');
+      if (!pack) return;
+      pack.visible = u.carryAmt > 0;
+      if (u.carryType === 'wood') pack.material.color.setHex(0x92400e);
+      else if (u.carryType === 'stone') pack.material.color.setHex(0x94a3b8);
+      else if (u.carryType === 'gold') pack.material.color.setHex(0xfacc15);
+      else pack.material.color.setHex(0x22c55e);
+    }
+
+    function removeEntity(ent) {
+      if (ent.mesh && scene) scene.remove(ent.mesh);
+      selectedIds.delete(ent.id);
+      for (let s = 1; s <= 4; s++) controlGroups[s].delete(ent.id);
+      const idx = entities.indexOf(ent);
+      if (idx >= 0) entities.splice(idx, 1);
+      updateGroupBadges();
+      updateSelBar();
+    }
+
+    // =========================================================================
+    // 7. ANTI-BLOCAGE & COLLISIONS
+    // =========================================================================
+    function moveUnitToward(u, tx, tz, dt) {
+      const def = UNITS[u.uType];
+      const dx = tx - u.x;
+      const dz = tz - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.25) return true;
+
+      let dirX = dx / d;
+      let dirZ = dz / d;
+
+      // Contournement perpendiculaire large si bloqué
+      if (u.avoidTimer > 0) {
+        u.avoidTimer -= dt;
+        const px = -dirZ * u.avoidSide;
+        const pz = dirX * u.avoidSide;
+        dirX = dirX * 0.3 + px * 0.9;
+        dirZ = dirZ * 0.3 + pz * 0.9;
+        const len = Math.hypot(dirX, dirZ) || 1;
+        dirX /= len;
+        dirZ /= len;
+      }
+
+      const step = Math.min(d, def.speed * dt);
+      u.x = clamp(u.x + dirX * step, -HALF_W + 2, HALF_W - 2);
+      u.z = clamp(u.z + dirZ * step, -HALF_W + 2, HALF_W - 2);
+
+      // Détection de blocage (~0.55s)
+      const moved = Math.hypot(u.x - u.lastX, u.z - u.lastZ);
+      if (moved < def.speed * dt * 0.22) {
+        u.stuckTimer += dt;
+        if (u.stuckTimer >= 0.55) {
+          u.stuckTimer = 0;
+          u.avoidTimer = 1.2;
+          u.avoidSide = -u.avoidSide;
+        }
+      } else {
+        u.stuckTimer = Math.max(0, u.stuckTimer - dt * 0.5);
+      }
+      u.lastX = u.x;
+      u.lastZ = u.z;
+
+      u.mesh.position.set(u.x, 0, u.z);
+      u.mesh.rotation.y = Math.atan2(dirX, dirZ);
+      return false;
+    }
+
+    function resolveUnitCollisions() {
+      // Unités vs Bâtiments
+      for (const u of entities) {
+        if (u.kind !== 'unit') continue;
+        for (const b of entities) {
+          if (b.kind !== 'building') continue;
+          const dx = u.x - b.x;
+          const dz = u.z - b.z;
+          const d = Math.hypot(dx, dz);
+          const minD = u.radius + b.radius + 0.18;
+          if (d < minD) {
+            const nx = d > 0.001 ? dx / d : 1;
+            const nz = d > 0.001 ? dz / d : 0;
+            u.x = clamp(b.x + nx * minD, -HALF_W + 2, HALF_W - 2);
+            u.z = clamp(b.z + nz * minD, -HALF_W + 2, HALF_W - 2);
+            u.mesh.position.set(u.x, 0, u.z);
+          }
+        }
+      }
+
+      // Unités vs Unités (répulsion très douce entre civils pour éviter tout bouchon)
+      for (let i = 0; i < entities.length; i++) {
+        const a = entities[i];
+        if (a.kind !== 'unit') continue;
+        for (let j = i + 1; j < entities.length; j++) {
+          const b = entities[j];
+          if (b.kind !== 'unit') continue;
+          const bothCiv = a.role !== 'military' && b.role !== 'military';
+          const minD = (a.radius + b.radius) * (bothCiv ? 0.52 : 0.9);
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d < minD && d > 0.001) {
+            const push = (minD - d) * (bothCiv ? 0.14 : 0.42);
+            const nx = dx / d;
+            const nz = dz / d;
+            a.x -= nx * push; a.z -= nz * push;
+            b.x += nx * push; b.z += nz * push;
+            a.mesh.position.set(a.x, 0, a.z);
+            b.mesh.position.set(b.x, 0, b.z);
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. RECHERCHE DE CIBLES & SIMULATION
+    // =========================================================================
+    function findNearestBase(factionId, x, z) {
+      let best = null, bestD = Infinity;
+      for (const e of entities) {
+        if (e.kind === 'building' && e.factionId === factionId && !e.underConstruction && e.bType === 'citadel') {
+          const d = dist2D(x, z, e.x, e.z);
+          if (d < bestD) { bestD = d; best = e; }
+        }
+      }
+      return best;
+    }
+
+    function findNearestResource(x, z, preferredType) {
+      let best = null, bestD = Infinity;
+      for (const r of resources) {
+        if (r.amount <= 0) continue;
+        if (preferredType && r.rType !== preferredType) continue;
+        const d = dist2D(x, z, r.x, r.z);
+        if (d < bestD) { bestD = d; best = r; }
+      }
+      return best;
+    }
+
+    function findNearestWorkSite(factionId, x, z) {
+      let bestBuild = null, bestBuildD = Infinity;
+      let bestRepair = null, bestRepairD = Infinity;
+      for (const e of entities) {
+        if (e.kind !== 'building' || e.factionId !== factionId) continue;
+        const d = dist2D(x, z, e.x, e.z);
+        if (e.underConstruction && d < bestBuildD) { bestBuildD = d; bestBuild = e; }
+        else if (!e.underConstruction && e.hp < e.maxHp && d < bestRepairD) { bestRepairD = d; bestRepair = e; }
+      }
+      return bestBuild || bestRepair;
+    }
+
+    function isVisibleToPlayer(x, z) {
+      const gx = clamp(Math.floor(((x + HALF_W) / WORLD_SIZE) * FOG_RES), 0, FOG_RES - 1);
+      const gz = clamp(Math.floor(((z + HALF_W) / WORLD_SIZE) * FOG_RES), 0, FOG_RES - 1);
+      return fogGrid[gz * FOG_RES + gx] === 2;
+    }
+
+    function findNearestEnemy(factionId, x, z, maxRange, visibleOnly) {
+      let best = null, bestD = maxRange;
+      for (const e of entities) {
+        if (!isHostile(factionId, e.factionId)) continue;
+        if (visibleOnly && !isVisibleToPlayer(e.x, e.z)) continue;
+        const d = dist2D(x, z, e.x, e.z);
+        if (d < bestD) { bestD = d; best = e; }
+      }
+      return best;
+    }
+
+    function applyDamage(target, dmg, attackerFactionId) {
+      target.hp -= dmg;
+      updateHpBar(target);
+      if (target.factionId === 0) triggerAttackAlert(target.x, target.z);
+      if (target.hp <= 0) {
+        if (target.factionId !== 0 && attackerFactionId === 0) enemiesKilled++;
+        removeEntity(target);
+      }
+    }
+
+    function spawnProjectile(from, to, dmg) {
+      const mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      );
+      mesh.position.set(from.x, 2.0, from.z);
+      scene.add(mesh);
+      projectiles.push({
+        x: from.x, z: from.z, tx: to.x, tz: to.z,
+        targetId: to.id, dmg, factionId: from.factionId, speed: 32, mesh
+      });
+    }
+
+    function updateSimulation(dt) {
+      // Trêve temporaire
+      if (peaceTimer > 0) {
+        peaceTimer -= dt;
+        if (peaceTimer <= 0 && factions[0] && factions[1]) {
+          factions[0].relations[1] = 'war';
+          factions[1].relations[0] = 'war';
+          showToast('⚔️ La trêve a expiré : guerre reprise !');
+        }
+      }
+
+      // Économie des Fermes
+      econTimer += dt;
+      if (econTimer >= 2.0) {
+        econTimer = 0;
+        for (const e of entities) {
+          if (e.kind === 'building' && !e.underConstruction && e.bType === 'farm') {
+            factions[e.factionId].res.food += BUILDINGS.farm.incomeFood;
+          }
+        }
+      }
+
+      // Tours de garde (tir automatique)
+      for (const b of entities) {
+        if (b.kind !== 'building' || b.underConstruction || b.bType !== 'tower') continue;
+        if (b.atkCd > 0) b.atkCd -= dt;
+        if (b.atkCd <= 0) {
+          const def = BUILDINGS.tower;
+          const enemy = findNearestEnemy(b.factionId, b.x, b.z, def.range, b.factionId === 0);
+          if (enemy) {
+            b.atkCd = 1.25;
+            const f = factions[b.factionId];
+            const dmg = Math.round(def.atk * (f.techs.has('mil') ? 1.25 : 1));
+            spawnProjectile(b, enemy, dmg);
+          }
+        }
+      }
+
+      // Unités
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const u = entities[i];
+        if (!u || u.kind !== 'unit') continue;
+        const f = factions[u.factionId];
+        const def = UNITS[u.uType];
+        if (u.atkCd > 0) u.atkCd -= dt;
+
+        // 1. CUEILLEUR (auto-exploitation)
+        if (u.role === 'gatherer') {
+          const cap = f.techs.has('eco') ? 25 : 20;
+          const rate = f.techs.has('eco') ? 9.5 : 7.5;
+
+          if (u.state === 'idle' && !u.manualHold) {
+            const node = findNearestResource(u.x, u.z, u.carryType || null) || findNearestResource(u.x, u.z, null);
+            if (node) { u.state = 'gather'; u.targetId = node.id; u.returnNodeId = node.id; }
+          } else if (u.state === 'move') {
+            if (moveUnitToward(u, u.tx, u.tz, dt)) { u.state = 'idle'; u.manualHold = false; }
+          } else if (u.state === 'gather') {
+            const node = resources.find(r => r.id === u.targetId && r.amount > 0);
+            if (!node) {
+              const next = findNearestResource(u.x, u.z, u.carryType || null) || findNearestResource(u.x, u.z, null);
+              if (next) { u.targetId = next.id; u.returnNodeId = next.id; }
+              else u.state = 'idle';
+            } else {
+              if (dist2D(u.x, u.z, node.x, node.z) > 2.6) {
+                moveUnitToward(u, node.x, node.z, dt);
+              } else {
+                const take = Math.min(rate * dt, node.amount, cap - u.carryAmt);
+                node.amount -= take;
+                u.carryType = node.rType;
+                u.carryAmt += take;
+                updateCarryVisual(u);
+                if (node.amount <= 0 && node.mesh) {
+                  scene.remove(node.mesh);
+                  resources = resources.filter(r => r.id !== node.id);
+                }
+                if (u.carryAmt >= cap || node.amount <= 0) u.state = 'return';
+              }
+            }
+          } else if (u.state === 'return') {
+            const base = findNearestBase(u.factionId, u.x, u.z);
+            if (!base) { u.state = 'idle'; }
+            else if (dist2D(u.x, u.z, base.x, base.z) > base.radius + 1.8) {
+              moveUnitToward(u, base.x, base.z, dt);
+            } else {
+              if (u.carryType && u.carryAmt > 0) f.res[u.carryType] += Math.round(u.carryAmt);
+              u.carryAmt = 0;
+              updateCarryVisual(u);
+              const prev = resources.find(r => r.id === u.returnNodeId && r.amount > 0) || findNearestResource(u.x, u.z, u.carryType);
+              if (prev) { u.targetId = prev.id; u.returnNodeId = prev.id; u.state = 'gather'; }
+              else u.state = 'idle';
+            }
+          }
+        }
+
+        // 2. CONSTRUCTEUR (Bâtisseur automatique + réparation jusqu'à 100% PV)
+        else if (u.role === 'builder') {
+          const buildRate = 0.17 * (f.techs.has('arch') ? 1.35 : 1);
+          const repairRate = 28 * (f.techs.has('arch') ? 1.35 : 1);
+
+          if (u.state === 'idle' && !u.manualHold) {
+            const site = findNearestWorkSite(u.factionId, u.x, u.z);
+            if (site) { u.state = 'build'; u.targetId = site.id; }
+          } else if (u.state === 'move') {
+            if (moveUnitToward(u, u.tx, u.tz, dt)) { u.state = 'idle'; u.manualHold = false; }
+          } else if (u.state === 'build') {
+            const b = entities.find(e => e.id === u.targetId && e.kind === 'building' && e.factionId === u.factionId);
+            if (!b || (!b.underConstruction && b.hp >= b.maxHp)) {
+              u.state = 'idle'; u.targetId = null;
+            } else {
+              if (dist2D(u.x, u.z, b.x, b.z) > b.radius + 1.8) {
+                moveUnitToward(u, b.x, b.z, dt);
+              } else if (b.underConstruction) {
+                b.buildProgress = Math.min(1, b.buildProgress + buildRate * dt);
+                b.hp = Math.min(b.maxHp, Math.round(b.maxHp * (0.2 + 0.8 * b.buildProgress)));
+                const c = b.mesh.getObjectByName('content');
+                if (c) c.scale.y = 0.2 + 0.8 * b.buildProgress;
+                if (b.buildProgress >= 1) {
+                  b.underConstruction = false;
+                  b.hp = b.maxHp;
+                  const sc = b.mesh.getObjectByName('scaffold');
+                  if (sc) sc.visible = false;
+                  if (u.factionId === 0) showToast('✅ ' + BUILDINGS[b.bType].name + ' terminé !');
+                }
+                updateHpBar(b);
+              } else if (b.hp < b.maxHp) {
+                b.hp = Math.min(b.maxHp, b.hp + repairRate * dt);
+                updateHpBar(b);
+              }
+            }
+          }
+        }
+
+        // 3. UNITÉS MILITAIRES (Attaque automatique / Auto-défense)
+        else if (u.role === 'military') {
+          if (u.state === 'move') {
+            if (moveUnitToward(u, u.tx, u.tz, dt)) { u.state = 'idle'; u.manualHold = false; }
+          } else if (u.state === 'attack') {
+            const tgt = entities.find(e => e.id === u.targetId);
+            if (!tgt || !isHostile(u.factionId, tgt.factionId)) {
+              u.state = 'idle'; u.targetId = null;
+            } else {
+              const d = dist2D(u.x, u.z, tgt.x, tgt.z) - (tgt.radius || 0.8);
+              if (d > def.range) {
+                moveUnitToward(u, tgt.x, tgt.z, dt);
+              } else if (u.atkCd <= 0) {
+                u.atkCd = 1.05;
+                const dmg = Math.round(def.atk * (f.techs.has('mil') ? 1.25 : 1));
+                if (def.range > 4) spawnProjectile(u, tgt, dmg);
+                else applyDamage(tgt, dmg, u.factionId);
+              }
+            }
+          } else if (u.state === 'idle' && !u.manualHold) {
+            const enemy = findNearestEnemy(u.factionId, u.x, u.z, def.vision, u.factionId === 0);
+            if (enemy) { u.state = 'attack'; u.targetId = enemy.id; }
+          }
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        const tgt = entities.find(e => e.id === p.targetId);
+        if (tgt) { p.tx = tgt.x; p.tz = tgt.z; }
+        const dx = p.tx - p.x, dz = p.tz - p.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 1.1) {
+          if (tgt) applyDamage(tgt, p.dmg, p.factionId);
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / d) * p.speed * dt;
+          p.z += (dz / d) * p.speed * dt;
+          p.mesh.position.set(p.x, 2.0, p.z);
+        }
+      }
+
+      // Alertes
+      for (let i = attackAlerts.length - 1; i >= 0; i--) {
+        attackAlerts[i].ttl -= dt;
+        if (attackAlerts[i].ttl <= 0) attackAlerts.splice(i, 1);
+      }
+      if (attackAlerts.length === 0) {
+        const btn = document.getElementById('alert-btn');
+        if (btn) btn.style.display = 'none';
+      }
+
+      resolveUnitCollisions();
+      updateAI(dt);
+    }
+
+    // =========================================================================
+    // 9. IA ACTIVE
+    // =========================================================================
+    function updateAI(dt) {
+      const f = factions[1];
+      if (!f) return;
+      f.aiTimer -= dt;
+      if (f.aiTimer > 0) return;
+      f.aiTimer = 4.5;
+
+      const base = findNearestBase(1, 0, 0);
+      if (!base) return;
+
+      const pop = getPopInfo(1);
+      const myUnits = entities.filter(e => e.kind === 'unit' && e.factionId === 1);
+      const gatherers = myUnits.filter(u => u.role === 'gatherer').length;
+      const builders = myUnits.filter(u => u.role === 'builder').length;
+      const army = myUnits.filter(u => u.role === 'military');
+      const hasBarracks = entities.some(e => e.kind === 'building' && e.factionId === 1 && e.bType === 'barracks');
+      const hasWorkshop = entities.some(e => e.kind === 'building' && e.factionId === 1 && e.bType === 'workshop');
+
+      if (pop.used >= pop.cap - 1 && canAfford(f, BUILDINGS.house.cost)) {
+        payCost(f, BUILDINGS.house.cost);
+        const a = Math.random() * Math.PI * 2;
+        createBuilding('house', 1, clamp(base.x + Math.cos(a) * 14, -HALF_W + 10, HALF_W - 10), clamp(base.z + Math.sin(a) * 14, -HALF_W + 10, HALF_W - 10), false);
+      } else if (!hasWorkshop && canAfford(f, BUILDINGS.workshop.cost)) {
+        payCost(f, BUILDINGS.workshop.cost);
+        createBuilding('workshop', 1, clamp(base.x - 11, -HALF_W + 10, HALF_W - 10), clamp(base.z + 8, -HALF_W + 10, HALF_W - 10), false);
+      } else if (!hasBarracks && canAfford(f, BUILDINGS.barracks.cost)) {
+        payCost(f, BUILDINGS.barracks.cost);
+        createBuilding('barracks', 1, clamp(base.x + 10, -HALF_W + 10, HALF_W - 10), clamp(base.z + 10, -HALF_W + 10, HALF_W - 10), false);
+      } else if (gatherers < 4 && pop.used < pop.cap && canAfford(f, UNITS.gatherer.cost)) {
+        payCost(f, UNITS.gatherer.cost);
+        createUnit('gatherer', 1, base.x - 4, base.z + 6);
+      } else if (builders < 2 && hasWorkshop && pop.used < pop.cap && canAfford(f, UNITS.builder.cost)) {
+        payCost(f, UNITS.builder.cost);
+        createUnit('builder', 1, base.x + 4, base.z + 6);
+      } else if (hasBarracks && pop.used < pop.cap && canAfford(f, UNITS.soldier.cost)) {
+        payCost(f, UNITS.soldier.cost);
+        createUnit('soldier', 1, base.x + (Math.random() - 0.5) * 8, base.z + 8);
+      }
+
+      f.raidTimer -= 4.5;
+      if (f.raidTimer <= 0 && army.length >= 3 && isHostile(1, 0)) {
+        f.raidTimer = 52;
+        const pBase = findNearestBase(0, base.x, base.z);
+        if (pBase) {
+          for (const u of army) { u.state = 'attack'; u.targetId = pBase.id; }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 10. BROUILLARD DE GUERRE & MINICARTE INTERACTIVE
+    // =========================================================================
+    function updateFog() {
+      for (let i = 0; i < fogGrid.length; i++) if (fogGrid[i] === 2) fogGrid[i] = 1;
+      for (const e of entities) {
+        if (e.factionId !== 0) continue;
+        const vr = e.kind === 'building' ? 24 : (UNITS[e.uType].vision || 16);
+        const gx0 = Math.floor(((e.x + HALF_W) / WORLD_SIZE) * FOG_RES);
+        const gz0 = Math.floor(((e.z + HALF_W) / WORLD_SIZE) * FOG_RES);
+        const rad = Math.ceil((vr / WORLD_SIZE) * FOG_RES);
+        for (let dz = -rad; dz <= rad; dz++) {
+          const gz = gz0 + dz;
+          if (gz < 0 || gz >= FOG_RES) continue;
+          for (let dx = -rad; dx <= rad; dx++) {
+            const gx = gx0 + dx;
+            if (gx < 0 || gx >= FOG_RES) continue;
+            if (dx * dx + dz * dz <= rad * rad) fogGrid[gz * FOG_RES + gx] = 2;
+          }
+        }
+      }
+
+      if (fogCtx) {
+        fogCtx.clearRect(0, 0, FOG_RES, FOG_RES);
+        for (let z = 0; z < FOG_RES; z++) {
+          for (let x = 0; x < FOG_RES; x++) {
+            const v = fogGrid[z * FOG_RES + x];
+            if (v === 0) { fogCtx.fillStyle = 'rgba(5, 10, 20, 0.92)'; fogCtx.fillRect(x, z, 1, 1); }
+            else if (v === 1) { fogCtx.fillStyle = 'rgba(5, 10, 20, 0.45)'; fogCtx.fillRect(x, z, 1, 1); }
+          }
+        }
+        if (fogTex) fogTex.needsUpdate = true;
+      }
+
+      for (const e of entities) {
+        if (e.factionId !== 0 && e.mesh) e.mesh.visible = isVisibleToPlayer(e.x, e.z);
+      }
+      drawMinimap();
+    }
+
+    function drawMinimap() {
+      const box = document.getElementById('minimap-box');
+      if (!box || !box.classList.contains('open')) return;
+      const cvs = document.getElementById('minimap-canvas');
+      const ctx = cvs.getContext('2d');
+      const W = cvs.width, H = cvs.height;
+
+      ctx.fillStyle = '#1b3b24';
+      ctx.fillRect(0, 0, W, H);
+
+      const cw = W / FOG_RES, ch = H / FOG_RES;
+      for (let z = 0; z < FOG_RES; z++) {
+        for (let x = 0; x < FOG_RES; x++) {
+          const v = fogGrid[z * FOG_RES + x];
+          if (v === 0) { ctx.fillStyle = '#060c18'; ctx.fillRect(x * cw, z * ch, cw + 0.5, ch + 0.5); }
+          else if (v === 1) { ctx.fillStyle = 'rgba(6,12,24,0.45)'; ctx.fillRect(x * cw, z * ch, cw + 0.5, ch + 0.5); }
+        }
+      }
+
+      for (const e of entities) {
+        if (e.factionId !== 0 && !isVisibleToPlayer(e.x, e.z)) continue;
+        const mx = ((e.x + HALF_W) / WORLD_SIZE) * W;
+        const mz = ((e.z + HALF_W) / WORLD_SIZE) * H;
+        ctx.fillStyle = factions[e.factionId].hex;
+        const sz = e.kind === 'building' ? 5 : 3;
+        ctx.fillRect(mx - sz / 2, mz - sz / 2, sz, sz);
+      }
+
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+      for (const a of attackAlerts) {
+        const mx = ((a.x + HALF_W) / WORLD_SIZE) * W;
+        const mz = ((a.z + HALF_W) / WORLD_SIZE) * H;
+        ctx.strokeStyle = 'rgba(239, 68, 68, ' + (0.55 + 0.45 * pulse) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(mx, mz, 5 + pulse * 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      const cx = ((camTarget.x + HALF_W) / WORLD_SIZE) * W;
+      const cz = ((camTarget.z + HALF_W) / WORLD_SIZE) * H;
+      ctx.strokeStyle = '#f5c542';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(cx - 10, cz - 10, 20, 20);
+    }
+
+    function setupMinimapInput() {
+      const cvs = document.getElementById('minimap-canvas');
+      if (!cvs) return;
+      const moveCamFromEvent = (clientX, clientY) => {
+        const rect = cvs.getBoundingClientRect();
+        const nx = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const nz = clamp((clientY - rect.top) / rect.height, 0, 1);
+        camTarget.x = nx * WORLD_SIZE - HALF_W;
+        camTarget.z = nz * WORLD_SIZE - HALF_W;
+        updateCamera();
+        drawMinimap();
+      };
+      cvs.addEventListener('click', (e) => moveCamFromEvent(e.clientX, e.clientY));
+      cvs.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          e.preventDefault();
+          moveCamFromEvent(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: false });
+    }
+
+    // =========================================================================
+    // 11. CONTRÔLES TACTILES & SOURIS
+    // =========================================================================
+    function setupPointerControls(dom) {
+      let dragging = false, startX = 0, startY = 0, lastX = 0, lastY = 0, movedDist = 0, pinchDist = 0;
+
+      dom.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          dragging = false;
+        } else if (e.touches.length === 1) {
+          dragging = true;
+          startX = lastX = e.touches[0].clientX;
+          startY = lastY = e.touches[0].clientY;
+          movedDist = 0;
+        }
+      }, { passive: false });
+
+      dom.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (e.touches.length === 2) {
+          const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          if (pinchDist > 0) { camDist = clamp(camDist - (d - pinchDist) * 0.14, 24, 95); updateCamera(); }
+          pinchDist = d;
+        } else if (dragging && e.touches.length === 1) {
+          const cx = e.touches[0].clientX, cy = e.touches[0].clientY;
+          const dx = cx - lastX, dy = cy - lastY;
+          movedDist += Math.hypot(dx, dy);
+          const factor = camDist * 0.0022;
+          camTarget.x -= dx * factor;
+          camTarget.z -= dy * factor;
+          updateCamera();
+          lastX = cx; lastY = cy;
+        }
+      }, { passive: false });
+
+      dom.addEventListener('touchend', () => {
+        if (dragging && movedDist < 12) handleTap(startX, startY);
+        dragging = false; pinchDist = 0;
+      });
+
+      dom.addEventListener('mousedown', (e) => {
+        dragging = true; startX = lastX = e.clientX; startY = lastY = e.clientY; movedDist = 0;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging || !gameActive) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        movedDist += Math.hypot(dx, dy);
+        const factor = camDist * 0.0022;
+        camTarget.x -= dx * factor; camTarget.z -= dy * factor;
+        updateCamera();
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      window.addEventListener('mouseup', () => {
+        if (dragging && movedDist < 8 && gameActive) handleTap(startX, startY);
+        dragging = false;
+      });
+      dom.addEventListener('wheel', (e) => {
+        camDist = clamp(camDist + e.deltaY * 0.04, 24, 95);
+        updateCamera();
+      }, { passive: true });
+    }
+
+    function screenToWorld(clientX, clientY) {
+      const ndc = new THREE.Vector2((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hits = raycaster.intersectObject(groundMesh);
+      return hits.length ? hits[0].point : null;
+    }
+
+    function handleTap(clientX, clientY) {
+      const pt = screenToWorld(clientX, clientY);
+      if (!pt) return;
+
+      if (placementType) {
+        const def = BUILDINGS[placementType];
+        const f = factions[0];
+        if (!canAfford(f, def.cost)) { showToast('Ressources insuffisantes.'); cancelPlacement(); return; }
+        payCost(f, def.cost);
+        const b = createBuilding(placementType, 0, pt.x, pt.z, false);
+        showToast('🏗️ Chantier ' + def.name + ' posé !');
+        for (const id of selectedIds) {
+          const u = entities.find(e => e.id === id && e.kind === 'unit' && e.role === 'builder');
+          if (u) { u.state = 'build'; u.targetId = b.id; u.manualHold = false; }
+        }
+        cancelPlacement();
+        updateHUD();
+        return;
+      }
+
+      let hitEnt = null, bestD = 3.8;
+      for (const e of entities) {
+        if (e.factionId !== 0 && !isVisibleToPlayer(e.x, e.z)) continue;
+        const d = dist2D(pt.x, pt.z, e.x, e.z);
+        if (d < (e.radius || 1) + 1.4 && d < bestD) { bestD = d; hitEnt = e; }
+      }
+
+      let hitRes = null;
+      if (!hitEnt) {
+        for (const r of resources) {
+          if (dist2D(pt.x, pt.z, r.x, r.z) < 2.6) { hitRes = r; break; }
+        }
+      }
+
+      const selUnits = Array.from(selectedIds)
+        .map(id => entities.find(e => e.id === id && e.kind === 'unit' && e.factionId === 0))
+        .filter(Boolean);
+
+      if (hitEnt && isHostile(0, hitEnt.factionId) && selUnits.length > 0) {
+        let cnt = 0;
+        for (const u of selUnits) {
+          if (u.role === 'military') { u.state = 'attack'; u.targetId = hitEnt.id; u.manualHold = false; cnt++; }
+        }
+        showToast(cnt > 0 ? '⚔️ Attaque lancée (' + cnt + ')' : 'Seules les unités militaires attaquent.');
+        return;
+      }
+
+      if (hitEnt && hitEnt.kind === 'building' && hitEnt.factionId === 0 && (hitEnt.underConstruction || hitEnt.hp < hitEnt.maxHp)) {
+        const builders = selUnits.filter(u => u.role === 'builder');
+        if (builders.length > 0) {
+          for (const u of builders) { u.state = 'build'; u.targetId = hitEnt.id; u.manualHold = false; }
+          showToast(hitEnt.underConstruction ? '🔨 Construction lancée !' : '🛠️ Réparation jusqu’à 100% PV');
+          return;
+        }
+      }
+
+      if (hitRes && selUnits.length > 0) {
+        const gatherers = selUnits.filter(u => u.role === 'gatherer');
+        if (gatherers.length > 0) {
+          for (const u of gatherers) {
+            u.state = 'gather'; u.targetId = hitRes.id; u.returnNodeId = hitRes.id; u.manualHold = false;
+          }
+          showToast('🧺 Récolte lancée (' + gatherers.length + ')');
+          return;
+        }
+      }
+
+      if (hitEnt && hitEnt.factionId === 0) {
+        if (!multiSelectMode) clearSelection();
+        if (selectedIds.has(hitEnt.id) && multiSelectMode) {
+          selectedIds.delete(hitEnt.id); hitEnt.ring.visible = false;
+        } else {
+          selectedIds.add(hitEnt.id); hitEnt.ring.visible = true;
+        }
+        updateSelBar();
+        return;
+      }
+
+      if (selUnits.length > 0) {
+        selUnits.forEach((u, idx) => {
+          const a = (idx / Math.max(1, selUnits.length)) * Math.PI * 2;
+          const r = selUnits.length > 1 ? 1.8 : 0;
+          u.state = 'move';
+          u.tx = clamp(pt.x + Math.cos(a) * r, -HALF_W + 3, HALF_W - 3);
+          u.tz = clamp(pt.z + Math.sin(a) * r, -HALF_W + 3, HALF_W - 3);
+          u.manualHold = true;
+        });
+      }
+    }
+
+    // =========================================================================
+    // 12. SÉLECTION & GROUPES 1-4 (Appui long 450ms + Double-tap + Clignotement)
+    // =========================================================================
+    function clearSelection() {
+      for (const id of selectedIds) {
+        const e = entities.find(x => x.id === id);
+        if (e && e.ring) e.ring.visible = false;
+      }
+      selectedIds.clear();
+      updateSelBar();
+    }
+
+    function updateSelBar() {
+      const bar = document.getElementById('sel-bar');
+      const title = document.getElementById('sel-title');
+      const sub = document.getElementById('sel-sub');
+      if (selectedIds.size === 0) { bar.style.display = 'none'; return; }
+
+      const list = Array.from(selectedIds).map(id => entities.find(e => e.id === id)).filter(Boolean);
+      if (list.length === 0) { selectedIds.clear(); bar.style.display = 'none'; return; }
+
+      bar.style.display = 'flex';
+      if (list.length === 1) {
+        const e = list[0];
+        if (e.kind === 'unit') {
+          const def = UNITS[e.uType];
+          title.textContent = def.ico + ' ' + def.name + ' • PV ' + Math.ceil(e.hp) + '/' + e.maxHp;
+          sub.textContent = e.role === 'gatherer' ? 'Récolte auto — touchez un gisement'
+            : e.role === 'builder' ? 'Construit & répare auto — touchez un bâtiment'
+            : 'Auto-défense active — touchez un ennemi ou le sol';
+        } else {
+          const def = BUILDINGS[e.bType];
+          title.textContent = def.ico + ' ' + def.name + ' • PV ' + Math.ceil(e.hp) + '/' + e.maxHp;
+          sub.textContent = e.underConstruction ? 'Chantier (' + Math.round(e.buildProgress * 100) + '%)' : 'Bâtiment opérationnel';
+        }
+      } else {
+        title.textContent = '👥 ' + list.length + ' unités sélectionnées';
+        sub.textContent = 'Touchez le sol, un gisement ou un ennemi (ou + puis 1–4)';
+      }
+    }
+
+    function deleteSelected() {
+      const list = Array.from(selectedIds).map(id => entities.find(e => e.id === id && e.factionId === 0)).filter(Boolean);
+      if (!list.length) return;
+      for (const e of list) {
+        if (e.kind === 'building' && e.bType === 'citadel') continue;
+        removeEntity(e);
+      }
+      showToast('🗑️ Sélection supprimée');
+      updateHUD();
+    }
+
+    function selectAllArmy() {
+      clearSelection();
+      let cnt = 0;
+      for (const e of entities) {
+        if (e.kind === 'unit' && e.factionId === 0 && e.role === 'military') {
+          selectedIds.add(e.id); e.ring.visible = true; cnt++;
+        }
+      }
+      updateSelBar();
+      showToast(cnt > 0 ? '⚔️ ' + cnt + ' combattants sélectionnés' : 'Aucune unité militaire.');
+    }
+
+    function toggleMultiSelect() {
+      multiSelectMode = !multiSelectMode;
+      document.getElementById('btn-multi').classList.toggle('active', multiSelectMode);
+      showToast(multiSelectMode ? '☑️ Multi-sélection activée' : 'Multi-sélection désactivée');
+    }
+
+    function setGroupSaveMode(on) {
+      groupSaveMode = on;
+      document.getElementById('btn-grp-add').classList.toggle('active', on);
+      document.querySelectorAll('.grp-btn').forEach(b => b.classList.toggle('saving', on));
+    }
+
+    function toggleGroupSaveMode() {
+      if (!groupSaveMode && selectedIds.size === 0) {
+        showToast('Sélectionnez d’abord une ou plusieurs unités.');
+        return;
+      }
+      setGroupSaveMode(!groupSaveMode);
+      if (groupSaveMode) showToast('Mode ajout : touchez 1, 2, 3 ou 4 pour ajouter');
+    }
+
+    function addSelectionToGroup(slot) {
+      const units = Array.from(selectedIds).filter(id =>
+        entities.some(e => e.id === id && e.kind === 'unit' && e.factionId === 0)
+      );
+      if (!units.length) {
+        showToast('Aucune unité sélectionnée à ajouter.');
+        return;
+      }
+      const before = controlGroups[slot].size;
+      for (const id of units) controlGroups[slot].add(id);
+      const total = controlGroups[slot].size;
+      const added = total - before;
+      setGroupSaveMode(false);
+      updateGroupBadges();
+      if (added > 0) {
+        showToast('📌 Groupe ' + slot + ' : ' + total + ' unité' + (total > 1 ? 's' : '') + ' (+' + added + ' ajoutée' + (added > 1 ? 's' : '') + ')');
+      } else {
+        showToast('📌 Groupe ' + slot + ' : ' + total + ' unité' + (total > 1 ? 's' : '') + ' (déjà présentes)');
+      }
+    }
+
+    function replaceOrClearGroup(slot) {
+      const units = Array.from(selectedIds).filter(id =>
+        entities.some(e => e.id === id && e.kind === 'unit' && e.factionId === 0)
+      );
+      setGroupSaveMode(false);
+      if (!units.length) {
+        controlGroups[slot].clear();
+        updateGroupBadges();
+        showToast('🗑️ Groupe ' + slot + ' vidé');
+        return;
+      }
+      controlGroups[slot] = new Set(units);
+      updateGroupBadges();
+      showToast('📌 Groupe ' + slot + ' remplacé (' + units.length + ' unité' + (units.length > 1 ? 's' : '') + ')');
+    }
+
+    function updateGroupBadges() {
+      for (let s = 1; s <= 4; s++) {
+        for (const id of Array.from(controlGroups[s])) {
+          if (!entities.some(e => e.id === id)) controlGroups[s].delete(id);
+        }
+        const badge = document.getElementById('grp-cnt-' + s);
+        if (badge) {
+          const n = controlGroups[s].size;
+          badge.textContent = n;
+          badge.style.display = n > 0 ? 'flex' : 'none';
+        }
+      }
+    }
+
+    function setupGroupButtons() {
+      const lastTap = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      document.querySelectorAll('.grp-btn').forEach(btn => {
+        const slot = Number(btn.getAttribute('data-slot'));
+        let holdTimer = null, held = false;
+
+        const startHold = () => {
+          held = false;
+          holdTimer = setTimeout(() => { held = true; replaceOrClearGroup(slot); }, 450);
+        };
+        const endHold = () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } };
+
+        btn.addEventListener('touchstart', startHold, { passive: true });
+        btn.addEventListener('touchend', endHold);
+        btn.addEventListener('touchcancel', endHold);
+        btn.addEventListener('mousedown', startHold);
+        btn.addEventListener('mouseup', endHold);
+        btn.addEventListener('mouseleave', endHold);
+
+        btn.addEventListener('click', () => {
+          if (held) { held = false; return; }
+          if (groupSaveMode) { addSelectionToGroup(slot); return; }
+          const grp = controlGroups[slot];
+          if (grp.size === 0) { showToast('Groupe ' + slot + ' vide (utilisez + ou appui long)'); return; }
+          clearSelection();
+          let sx = 0, sz = 0, cnt = 0;
+          for (const id of grp) {
+            const e = entities.find(x => x.id === id);
+            if (e) { selectedIds.add(e.id); e.ring.visible = true; sx += e.x; sz += e.z; cnt++; }
+          }
+          updateSelBar();
+          const now = performance.now();
+          if (now - lastTap[slot] < 360 && cnt > 0) {
+            camTarget.x = sx / cnt; camTarget.z = sz / cnt; updateCamera();
+          }
+          lastTap[slot] = now;
+        });
+      });
+    }
+
+    // =========================================================================
+    // 13. MODE HISTOIRE, HUD & FEUILLES MODALES
+    // =========================================================================
+    function updateStoryUI() {
+      const banner = document.getElementById('story-banner');
+      if (gameMode !== 'histoire' || storyStep >= STORY_CHAPTERS.length) {
+        banner.style.display = 'none';
+        return;
+      }
+      banner.style.display = 'flex';
+      const ch = STORY_CHAPTERS[storyStep];
+      document.getElementById('story-title').textContent = '📜 ' + ch.title;
+      document.getElementById('story-body').textContent = ch.desc + ' (Récompense : ' + formatCost(ch.reward) + ')';
+    }
+
+    function checkStoryProgress() {
+      if (gameMode !== 'histoire' || storyStep >= STORY_CHAPTERS.length) return;
+      const ch = STORY_CHAPTERS[storyStep];
+      if (ch.check()) {
+        const f = factions[0];
+        if (ch.reward) {
+          f.res.food += (ch.reward.food || 0);
+          f.res.wood += (ch.reward.wood || 0);
+          f.res.stone += (ch.reward.stone || 0);
+          f.res.gold += (ch.reward.gold || 0);
+        }
+        storyStep++;
+        showToast('🎉 ' + ch.title + ' validé ! +' + formatCost(ch.reward));
+        updateStoryUI();
+        if (storyStep >= STORY_CHAPTERS.length && !victoryShown) {
+          victoryShown = true;
+          document.getElementById('end-title').textContent = '🏆 Campagne Terminée !';
+          document.getElementById('end-msg').textContent = 'Vous avez accompli les 5 chapitres et conquis la Citadelle ennemie.';
+          document.getElementById('btn-continue-free').style.display = 'inline-flex';
+          document.getElementById('end-modal').classList.add('open');
+        }
+      }
+    }
+
+    function updateHUD() {
+      if (!factions[0]) return;
+      const f = factions[0];
+      document.getElementById('res-food').textContent = Math.floor(f.res.food);
+      document.getElementById('res-wood').textContent = Math.floor(f.res.wood);
+      document.getElementById('res-stone').textContent = Math.floor(f.res.stone);
+      document.getElementById('res-gold').textContent = Math.floor(f.res.gold);
+      const pop = getPopInfo(0);
+      document.getElementById('res-pop').textContent = pop.used + '/' + pop.cap;
+      document.getElementById('btn-age').textContent = AGES[f.age].name;
+    }
+
+    function openSheet(type) {
+      const backdrop = document.getElementById('sheet-backdrop');
+      const title = document.getElementById('sheet-title');
+      const body = document.getElementById('sheet-body');
+      const f = factions[0];
+      let html = '';
+
+      if (type === 'build') {
+        title.textContent = '🏗️ Construire';
+        for (const key of Object.keys(BUILDINGS)) {
+          const b = BUILDINGS[key];
+          const locked = f.age < b.age;
+          html += `<div class="item-card">
+            <div class="item-top">
+              <div class="item-name">${b.ico} ${b.name}</div>
+              <button class="btn btn-gold" ${locked ? 'disabled' : ''} onclick="window.EP.startPlacement('${b.id}')">
+                ${locked ? 'Âge ' + AGES[b.age].name : 'Placer'}
+              </button>
+            </div>
+            <div class="cost-row">${formatCost(b.cost)}</div>
+          </div>`;
+        }
+      } else if (type === 'recruit') {
+        title.textContent = '⚔️ Recruter';
+        const pop = getPopInfo(0);
+        for (const key of Object.keys(UNITS)) {
+          const u = UNITS[key];
+          const hasB = entities.some(e => e.kind === 'building' && e.factionId === 0 && !e.underConstruction && e.bType === u.from);
+          const locked = f.age < u.age || !hasB || pop.used >= pop.cap;
+          const label = f.age < u.age ? 'Âge ' + AGES[u.age].name : !hasB ? 'Requiert ' + BUILDINGS[u.from].name : pop.used >= pop.cap ? 'Pop. max' : 'Recruter';
+          html += `<div class="item-card">
+            <div class="item-top">
+              <div class="item-name">${u.ico} ${u.name}</div>
+              <button class="btn btn-cyan" ${locked ? 'disabled' : ''} onclick="window.EP.recruitUnit('${u.id}')">${label}</button>
+            </div>
+            <div class="item-meta">PV ${u.hp}${u.atk ? ' • ATQ ' + u.atk : ''}</div>
+            <div class="cost-row">${formatCost(u.cost)}</div>
+          </div>`;
+        }
+      } else if (type === 'tech') {
+        title.textContent = '🧪 Technologies (4 Branches)';
+        for (const key of Object.keys(TECHS)) {
+          const t = TECHS[key];
+          const done = f.techs.has(t.id);
+          html += `<div class="item-card">
+            <div class="item-top">
+              <div class="item-name">${t.name}</div>
+              <button class="btn ${done ? 'btn-green' : 'btn-gold'}" ${done ? 'disabled' : ''} onclick="window.EP.researchTech('${t.id}')">
+                ${done ? 'Acquis' : 'Rechercher'}
+              </button>
+            </div>
+            <div class="item-meta">${t.desc}</div>
+            <div class="cost-row">${formatCost(t.cost)}</div>
+          </div>`;
+        }
+      } else if (type === 'age') {
+        title.textContent = '⭐ Évolution (5 Âges)';
+        const nextAge = AGES[f.age + 1];
+        html += `<div class="item-card">
+          <div class="item-name">Âge actuel : ${AGES[f.age].name}</div>
+          ${nextAge
+            ? `<div class="item-meta">Prochain âge : <b>${nextAge.name}</b></div>
+               <div class="cost-row">${formatCost(nextAge.cost)}</div>
+               <button class="btn btn-gold" style="width:100%;margin-top:6px;" onclick="window.EP.advanceAge()">Passer à l'Âge ${nextAge.name}</button>`
+            : `<div class="item-meta">Vous avez atteint l'Âge Impérial !</div>`}
+        </div>`;
+      } else if (type === 'diplo') {
+        title.textContent = '🤝 Diplomatie';
+        const rel = f.relations[1] || 'war';
+        html += `<div class="item-card" style="gap:8px;">
+          <div class="item-name" style="color:#ef4444;">Empire Rouge (IA)</div>
+          <div class="item-meta">Statut : <b>${rel === 'war' ? '⚔️ En Guerre' : '🕊️ Trêve (' + Math.ceil(peaceTimer) + 's)'}</b></div>
+          ${rel === 'war'
+            ? `<button class="btn btn-green" style="width:100%;" onclick="window.EP.payTruce()">🕊️ Payer tribut (🪙120) — Trêve 60s</button>`
+            : `<button class="btn btn-red" style="width:100%;" onclick="window.EP.declareWar()">⚔️ Déclarer la Guerre</button>`}
+        </div>`;
+      } else if (type === 'save') {
+        title.textContent = '💾 Sauvegarde Locale';
+        const saved = readSavedGame();
+        html = `<div class="item-card" style="gap:10px;">
+          <div class="item-meta">Mode actuel : <b>${gameMode === 'histoire' ? 'Mode Histoire' : 'Mode Libre'}</b></div>
+          <div class="item-meta">Dernière sauvegarde : <b style="color:#fde68a;">${saved ? formatSaveTime(saved.savedAt) : 'Aucune'}</b></div>
+          <div class="item-meta">Sauvegarde automatique toutes les <b>20 secondes</b> et à la mise en arrière-plan.</div>
+          <button class="btn btn-green" style="width:100%;min-height:42px;" onclick="window.EP.saveNow()">💾 Sauvegarder maintenant</button>
+          <button class="btn btn-cyan" style="width:100%;min-height:42px;" ${saved ? '' : 'disabled'} onclick="window.EP.loadSavedGame()">📂 Charger la sauvegarde</button>
+          <button class="btn btn-red" style="width:100%;min-height:38px;" ${saved ? '' : 'disabled'} onclick="window.EP.deleteSavedGame()">🗑️ Supprimer la sauvegarde</button>
+          <button class="btn" style="width:100%;min-height:38px;" onclick="window.EP.returnToMenu()">🏠 Retour au Menu Principal</button>
+        </div>`;
+      }
+
+      body.innerHTML = html;
+      backdrop.classList.add('open');
+    }
+
+    function closeSheet() { document.getElementById('sheet-backdrop').classList.remove('open'); }
+
+    function startPlacement(bType) {
+      placementType = bType;
+      closeSheet();
+      document.getElementById('placement-text').textContent = 'Touchez le terrain : ' + BUILDINGS[bType].name;
+      document.getElementById('placement-banner').style.display = 'flex';
+    }
+
+    function cancelPlacement() {
+      placementType = null;
+      document.getElementById('placement-banner').style.display = 'none';
+    }
+
+    function recruitUnit(uType) {
+      const f = factions[0], u = UNITS[uType], pop = getPopInfo(0);
+      if (pop.used >= pop.cap) { showToast('Population maximale atteinte !'); return; }
+      if (!canAfford(f, u.cost)) { showToast('Ressources insuffisantes.'); return; }
+      const b = entities.find(e => e.kind === 'building' && e.factionId === 0 && !e.underConstruction && e.bType === u.from);
+      if (!b) { showToast('Bâtiment requis introuvable.'); return; }
+      payCost(f, u.cost);
+      createUnit(uType, 0, b.x + (Math.random() - 0.5) * 4, b.z + b.radius + 2.2);
+      showToast('✅ ' + u.name + ' recruté !');
+      updateHUD();
+      openSheet('recruit');
+    }
+
+    function researchTech(tId) {
+      const f = factions[0], t = TECHS[tId];
+      if (f.techs.has(tId) || !canAfford(f, t.cost)) { showToast('Ressources insuffisantes.'); return; }
+      payCost(f, t.cost);
+      f.techs.add(tId);
+      if (tId === 'def') {
+        for (const e of entities) {
+          if (e.factionId === 0 && e.kind === 'building') {
+            e.maxHp = Math.round(e.maxHp * 1.3); e.hp = Math.round(e.hp * 1.3); updateHpBar(e);
+          }
+        }
+      }
+      showToast('🧪 ' + t.name + ' débloquée !');
+      updateHUD();
+      openSheet('tech');
+    }
+
+    function advanceAge() {
+      const f = factions[0], next = AGES[f.age + 1];
+      if (!next || !canAfford(f, next.cost)) { showToast('Ressources insuffisantes.'); return; }
+      payCost(f, next.cost);
+      f.age++;
+      showToast('⭐ Bienvenue dans l’Âge : ' + next.name + ' !');
+      updateHUD();
+      openSheet('age');
+    }
+
+    function checkEndConditions() {
+      const playerCit = entities.some(e => e.factionId === 0 && e.kind === 'building' && e.bType === 'citadel');
+      const enemyCit = entities.some(e => e.factionId === 1 && e.kind === 'building' && e.bType === 'citadel');
+      if (!playerCit && !victoryShown) {
+        victoryShown = true;
+        gameActive = false;
+        document.getElementById('end-title').textContent = '💀 Défaite';
+        document.getElementById('end-msg').textContent = 'Votre Citadelle a été détruite.';
+        document.getElementById('btn-continue-free').style.display = 'none';
+        document.getElementById('end-modal').classList.add('open');
+      } else if (!enemyCit && !victoryShown && gameMode === 'libre') {
+        victoryShown = true;
+        document.getElementById('end-title').textContent = '🏆 Victoire !';
+        document.getElementById('end-msg').textContent = 'Vous avez détruit la Citadelle ennemie !';
+        document.getElementById('btn-continue-free').style.display = 'inline-flex';
+        document.getElementById('end-modal').classList.add('open');
+      }
+    }
+
+    // =========================================================================
+    // 14. SAUVEGARDE LOCALE COMPLÈTE
+    // =========================================================================
+    function formatSaveTime(ts) {
+      try {
+        const d = new Date(ts);
+        return d.toLocaleDateString('fr-FR') + ' à ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      } catch (_) { return 'Récemment'; }
+    }
+
+    function readSavedGame() {
+      try {
+        const raw = SafeStorage.getItem(SAVE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || data.v !== 3 || !Array.isArray(data.factions) || !Array.isArray(data.entities)) return null;
+        return data;
+      } catch (_) { return null; }
+    }
+
+    function updateContinueButton() {
+      const btn = document.getElementById('btn-continue-save');
+      if (!btn) return;
+      const saved = readSavedGame();
+      if (saved && saved.factions[0]) {
+        const mLabel = saved.gameMode === 'histoire' ? 'Histoire' : 'Libre';
+        const ageName = AGES[saved.factions[0].age || 0].name;
+        btn.style.display = 'inline-flex';
+        btn.textContent = '▶️ Continuer (' + mLabel + ' • ' + ageName + ')';
+      } else {
+        btn.style.display = 'none';
+      }
+    }
+
+    function saveGameState(silent) {
+      if (!gameActive || factions.length === 0) return false;
+      try {
+        const payload = {
+          v: 3, savedAt: Date.now(), gameMode, storyStep, enemiesKilled, victoryShown, peaceTimer, nextId,
+          camTarget: { x: camTarget.x, z: camTarget.z }, camDist,
+          factions: factions.map(f => ({
+            id: f.id, name: f.name, color: f.color, hex: f.hex, age: f.age, isPlayer: f.isPlayer,
+            res: Object.assign({}, f.res), techs: Array.from(f.techs),
+            relations: Object.assign({}, f.relations), aiTimer: f.aiTimer, raidTimer: f.raidTimer
+          })),
+          resources: resources.map(r => ({ id: r.id, rType: r.rType, x: r.x, z: r.z, amount: r.amount })),
+          entities: entities.map(e => e.kind === 'building'
+            ? { id: e.id, kind: 'building', bType: e.bType, factionId: e.factionId, x: e.x, z: e.z, maxHp: e.maxHp, hp: e.hp, underConstruction: e.underConstruction, buildProgress: e.buildProgress }
+            : { id: e.id, kind: 'unit', uType: e.uType, factionId: e.factionId, x: e.x, z: e.z, maxHp: e.maxHp, hp: e.hp, state: e.state, tx: e.tx, tz: e.tz, targetId: e.targetId, returnNodeId: e.returnNodeId, carryType: e.carryType, carryAmt: e.carryAmt, manualHold: e.manualHold }
+          ),
+          controlGroups: {
+            1: Array.from(controlGroups[1]), 2: Array.from(controlGroups[2]),
+            3: Array.from(controlGroups[3]), 4: Array.from(controlGroups[4])
+          },
+          fogGrid: Array.from(fogGrid)
+        };
+        SafeStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+        if (!silent) showToast('💾 Partie sauvegardée !');
+        return true;
+      } catch (_) {
+        if (!silent) showToast('⚠️ Échec de la sauvegarde.');
+        return false;
+      }
+    }
+
+    function deleteSavedGame() {
+      SafeStorage.removeItem(SAVE_KEY);
+      updateContinueButton();
+      showToast('🗑️ Sauvegarde supprimée.');
+      if (document.getElementById('sheet-backdrop').classList.contains('open')) openSheet('save');
+    }
+
+    function loadSavedGame() {
+      const data = readSavedGame();
+      if (!data) { showToast('Aucune sauvegarde valide.'); updateContinueButton(); return; }
+      if (!initThree()) return;
+
+      document.getElementById('main-menu').style.display = 'none';
+      document.getElementById('end-modal').classList.remove('open');
+      document.getElementById('game-hud').style.display = 'block';
+      closeSheet();
+
+      gameMode = data.gameMode || 'libre';
+      storyStep = data.storyStep || 0;
+      enemiesKilled = data.enemiesKilled || 0;
+      victoryShown = !!data.victoryShown;
+      peaceTimer = data.peaceTimer || 0;
+
+      factions = data.factions.map(f => ({
+        id: f.id, name: f.name, color: f.color, hex: f.hex, age: f.age, isPlayer: f.isPlayer,
+        res: Object.assign({ food: 0, wood: 0, stone: 0, gold: 0 }, f.res),
+        techs: new Set(f.techs || []), relations: f.relations || {},
+        aiTimer: f.aiTimer || 5, raidTimer: f.raidTimer || 45
+      }));
+
+      resources = []; entities = []; projectiles = []; attackAlerts = []; selectedIds.clear();
+      fogGrid = Array.isArray(data.fogGrid) && data.fogGrid.length === FOG_RES * FOG_RES
+        ? new Uint8Array(data.fogGrid)
+        : new Uint8Array(FOG_RES * FOG_RES);
+
+      for (const r of data.resources) {
+        const node = spawnResourceNode(r.rType, r.x, r.z, r.amount);
+        node.id = r.id;
+      }
+      for (const e of data.entities) {
+        if (e.kind === 'building' && BUILDINGS[e.bType]) {
+          const b = createBuilding(e.bType, e.factionId, e.x, e.z, !e.underConstruction);
+          b.id = e.id; b.maxHp = e.maxHp; b.hp = e.hp; b.buildProgress = e.buildProgress;
+          const c = b.mesh.getObjectByName('content');
+          if (c) c.scale.y = b.underConstruction ? (0.2 + 0.8 * b.buildProgress) : 1;
+          updateHpBar(b);
+        } else if (e.kind === 'unit' && UNITS[e.uType]) {
+          const u = createUnit(e.uType, e.factionId, e.x, e.z);
+          u.id = e.id; u.maxHp = e.maxHp; u.hp = e.hp;
+          u.state = e.state || 'idle'; u.tx = e.tx; u.tz = e.tz;
+          u.targetId = e.targetId; u.returnNodeId = e.returnNodeId;
+          u.carryType = e.carryType; u.carryAmt = e.carryAmt || 0; u.manualHold = !!e.manualHold;
+          updateCarryVisual(u); updateHpBar(u);
+        }
+      }
+
+      nextId = data.nextId || 1;
+      for (const e of entities) if (e.id >= nextId) nextId = e.id + 1;
+      for (const r of resources) if (r.id >= nextId) nextId = r.id + 1;
+
+      controlGroups = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set() };
+      if (data.controlGroups) {
+        for (let s = 1; s <= 4; s++) {
+          (data.controlGroups[s] || []).forEach(id => {
+            if (entities.some(e => e.id === id && e.factionId === 0)) controlGroups[s].add(id);
+          });
+        }
+      }
+
+      if (data.camTarget) { camTarget.x = data.camTarget.x; camTarget.z = data.camTarget.z; }
+      if (typeof data.camDist === 'number') camDist = clamp(data.camDist, 24, 95);
+
+      updateCamera(); updateGroupBadges(); updateSelBar(); updateHUD(); updateStoryUI(); updateFog();
+      gameActive = true; autoSaveTimer = 0; lastTime = performance.now();
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(loop);
+      showToast('✅ Partie chargée !');
+    }
+
+    // =========================================================================
+    // 15. LANCEMENT DE PARTIE & BOUCLE PRINCIPALE
+    // =========================================================================
+    function startGame(mode) {
+      if (!initThree()) return;
+      gameMode = mode || 'libre';
+      storyStep = 0;
+      enemiesKilled = 0;
+      victoryShown = false;
+      peaceTimer = 0;
+
+      document.getElementById('main-menu').style.display = 'none';
+      document.getElementById('end-modal').classList.remove('open');
+      document.getElementById('game-hud').style.display = 'block';
+      closeSheet();
+
+      factions = [
+        { id: 0, name: 'Votre Empire', color: 0x3b82f6, hex: '#3b82f6', age: 0, isPlayer: true,  res: { food: 220, wood: 220, stone: 140, gold: 100 }, techs: new Set(), relations: { 1: 'war' }, aiTimer: 0, raidTimer: 0 },
+        { id: 1, name: 'Empire Rouge', color: 0xef4444, hex: '#ef4444', age: 0, isPlayer: false, res: { food: 200, wood: 200, stone: 120, gold: 80 },  techs: new Set(), relations: { 0: 'war' }, aiTimer: 5, raidTimer: 65 }
+      ];
+
+      entities = []; resources = []; projectiles = []; attackAlerts = []; selectedIds.clear();
+      controlGroups = { 1: new Set(), 2: new Set(), 3: new Set(), 4: new Set() };
+      fogGrid = new Uint8Array(FOG_RES * FOG_RES);
+      nextId = 1;
+
+      // Base Joueur : 1 Citadelle + 2 Cueilleurs + 1 Constructeur
+      const pX = -60, pZ = 60;
+      createBuilding('citadel', 0, pX, pZ, true);
+      createUnit('gatherer', 0, pX - 4, pZ + 7);
+      createUnit('gatherer', 0, pX + 4, pZ + 7);
+      createUnit('builder',  0, pX, pZ - 7);
+
+      spawnResourceNode('food',  pX - 14, pZ + 4, 650);
+      spawnResourceNode('wood',  pX + 15, pZ + 3, 750);
+      spawnResourceNode('stone', pX - 12, pZ - 14, 650);
+      spawnResourceNode('gold',  pX + 13, pZ - 14, 650);
+
+      // Base IA Rouge
+      const eX = 60, eZ = -60;
+      createBuilding('citadel', 1, eX, eZ, true);
+      createUnit('gatherer', 1, eX - 4, eZ + 7);
+      createUnit('gatherer', 1, eX + 4, eZ + 7);
+      createUnit('builder',  1, eX, eZ - 7);
+
+      spawnResourceNode('food',  eX - 14, eZ + 4, 650);
+      spawnResourceNode('wood',  eX + 15, eZ + 3, 750);
+      spawnResourceNode('stone', eX - 12, eZ - 14, 650);
+      spawnResourceNode('gold',  eX + 13, eZ - 14, 650);
+
+      // Gisements centraux
+      const types = ['food', 'wood', 'stone', 'gold'];
+      for (let k = 0; k < 14; k++) {
+        const a = (k / 14) * Math.PI * 2;
+        const r = 18 + (k % 3) * 14;
+        spawnResourceNode(types[k % 4], Math.cos(a) * r, Math.sin(a) * r, 750);
+      }
+
+      camTarget.x = pX; camTarget.z = pZ; camDist = 56;
+      updateCamera(); updateGroupBadges(); updateSelBar(); updateHUD(); updateStoryUI(); updateFog();
+
+      gameActive = true; autoSaveTimer = 0; lastTime = performance.now();
+      if (animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(loop);
+      showToast(gameMode === 'histoire' ? '📜 Mode Histoire : Chapitre 1 lancé !' : '⚔️ Mode Libre lancé !');
+    }
+
+    function returnToMenu() {
+      if (gameActive) saveGameState(true);
+      gameActive = false;
+      if (animId) cancelAnimationFrame(animId);
+      cancelPlacement(); closeSheet();
+      document.getElementById('end-modal').classList.remove('open');
+      document.getElementById('game-hud').style.display = 'none';
+      document.getElementById('webgl-container').style.display = 'none';
+      document.getElementById('main-menu').style.display = 'flex';
+      updateContinueButton();
+    }
+
+    function loop(now) {
+      if (!gameActive) return;
+      animId = requestAnimationFrame(loop);
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      lastTime = now;
+
+      updateSimulation(dt);
+
+      fogTimer += dt;
+      if (fogTimer >= 0.3) { fogTimer = 0; updateFog(); }
+
+      uiTimer += dt;
+      if (uiTimer >= 0.4) {
+        uiTimer = 0;
+        updateHUD();
+        updateSelBar();
+        checkStoryProgress();
+        checkEndConditions();
+      }
+
+      autoSaveTimer += dt;
+      if (autoSaveTimer >= 20) { autoSaveTimer = 0; saveGameState(true); }
+
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      if (!camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener('pagehide', () => { if (gameActive) saveGameState(true); });
+    window.addEventListener('beforeunload', () => { if (gameActive) saveGameState(true); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && gameActive) saveGameState(true); });
+
+    // API Globale
+    window.EP = {
+      startGame, returnToMenu, loadSavedGame, deleteSavedGame,
+      saveNow() { saveGameState(false); openSheet('save'); },
+      openSheet, closeSheet, startPlacement, cancelPlacement,
+      recruitUnit, researchTech, advanceAge,
+      toggleMultiSelect, selectAllArmy, toggleGroupSaveMode,
+      clearSelection, deleteSelected,
+      toggleStoryBanner() {
+        const b = document.getElementById('story-banner');
+        const ch = document.getElementById('story-chevron');
+        b.classList.toggle('collapsed');
+        ch.textContent = b.classList.contains('collapsed') ? '▸' : '▾';
+      },
+      focusLastAlert() {
+        if (lastAlertPos) { camTarget.x = lastAlertPos.x; camTarget.z = lastAlertPos.z; updateCamera(); }
+      },
+      payTruce() {
+        const f = factions[0];
+        if (!canAfford(f, { gold: 120 })) { showToast('Il faut 🪙120 pour la trêve.'); return; }
+        payCost(f, { gold: 120 });
+        f.relations[1] = 'peace'; factions[1].relations[0] = 'peace';
+        peaceTimer = 60;
+        showToast('🕊️ Trêve de 60s conclue avec l’Empire Rouge !');
+        updateHUD(); openSheet('diplo');
+      },
+      declareWar() {
+        factions[0].relations[1] = 'war'; factions[1].relations[0] = 'war';
+        peaceTimer = 0;
+        showToast('⚔️ Guerre déclarée à l’Empire Rouge !');
+        openSheet('diplo');
+      },
+      continueFreely() {
+        document.getElementById('end-modal').classList.remove('open');
+      },
+      zoomCam(delta) { camDist = clamp(camDist + delta, 24, 95); updateCamera(); },
+      centerOnBase() {
+        const b = findNearestBase(0, 0, 0);
+        if (b) { camTarget.x = b.x; camTarget.z = b.z; updateCamera(); }
+      },
+      toggleMinimap() {
+        document.getElementById('minimap-box').classList.toggle('open');
+        drawMinimap();
+      }
+    };
+
+    window.onload = function () {
+      setupGroupButtons();
+      setupMinimapInput();
+      updateContinueButton();
+      try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (_) {}
+    };
+  })();
+  </script>
+</body>
+</html>
+```
